@@ -1,0 +1,26 @@
+# Local TTS downloaded models, logs, and machine-specific native messaging files
+local-tts/models/
+local-tts/__pycache__/
+local-tts/*.log
+local-tts/native-host.bat
+local-tts/com.horizonradio.localtts.json
+
+# Dev/test scratch & release zips
+.vite/
+*.zip
+*.crx
+*.pem
+
+# Secrets & environment files
+.env
+.env.*
+*.key
+*credentials*.json
+*secret*
+
+# OS / Python / Node noise
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db
