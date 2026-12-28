@@ -1,6 +1,6 @@
 # Horizon Radio (ruu54)
 
-Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** (`ruu54` build, based on v1.1.8). Zero build step — load directly in Chrome-based desktop and Android browsers.
+Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** (`ruu54` build, v1.1.9, based on v1.1.8). Zero build step — load directly in Chrome-based desktop browsers and Microsoft Edge Canary on Android.
 
 ## Custom Features in This Build
 
@@ -25,28 +25,24 @@ Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** 
 
 ## Install on Phone (Android)
 
-Download the matching pre-packaged release ZIP from [**Releases**](https://github.com/ruu54/horizon-radio-ruu54/releases) when published, or run `python scripts/package-release.py` from the repository to make **`horizon-radio-ruu54-v1.1.9.zip`**. The package has `manifest.json` at its root and portable forward-slash entry names; GitHub’s automatic source ZIP is not the installable package.
+**Recommended and tested: Microsoft Edge Canary.** This is the only Android browser recommended for this build, including the ChatGPT sign-in flow. Other Android browsers may lack working passkey sign-in or extension sideloading support.
 
-### Option A: Lemur Browser (Recommended)
-1. Install **Lemur Browser** from the Google Play Store.
-2. Download or generate `horizon-radio-ruu54-v1.1.9.zip` to your phone.
-3. Open Lemur Browser → tap the **menu / extensions icon** → **Extensions**.
-4. Enable **Developer mode**, choose **Import local extension** (or load `.zip` / `.crx`), and select `horizon-radio-ruu54-v1.1.9.zip`.
-5. Go to `https://music.youtube.com`.
+### Install Horizon Radio on Edge Canary
 
-### Option B: Kiwi Browser
-1. Install **Kiwi Browser** from the Google Play Store.
-2. Download or generate `horizon-radio-ruu54-v1.1.9.zip`.
-3. Open Kiwi → tap **⋮ (top-right)** → **Extensions** (or go to `kiwi://extensions`).
-4. Toggle **Developer mode** on.
-5. Tap **+(from .zip/.crx/.user.js)** and select `horizon-radio-ruu54-v1.1.9.zip`.
-6. Go to `https://music.youtube.com`.
+1. Install [Microsoft Edge Canary](https://play.google.com/store/apps/details?id=com.microsoft.emmx.canary) from Google Play.
+2. Download the signed **`horizon-radio-ruu54-v1.1.9-edge.crx`** from [the v1.1.9 release](https://github.com/ruu54/horizon-radio-ruu54/releases/tag/v1.1.9-ruu54). If the browser intercepts the CRX download, download the identical `.bin` asset and rename its extension to `.crx` in your file manager.
+3. In Edge Canary, open **Settings → About Microsoft Edge** and tap the version/build number repeatedly (about five times) to unlock **Developer options**. Return to the main Settings list; Developer options may not appear in search.
+4. Open **Developer options → Extension install by crx**, then select the downloaded `.crx` file.
+5. Open [YouTube Music](https://music.youtube.com/) in Edge Canary. Leave desktop site mode off; the floating Radio pill provides Settings and Call/SMS.
+6. Configure your script and speech providers in Horizon Radio's settings. Use your normal sign-in method; do not disable account security to log in.
 
 ### Important Mobile Tips
-- **Desktop site is no longer required.** Leave the browser in mobile mode. Use the floating Radio pill (settings and Call/SMS) to configure your station. Desktop mode still uses the regular player-bar controls. Mobile playback and provider availability depend on the browser.
-- **API providers on phone:** Use **Gemini** (API key) or **Sign in with ChatGPT** (scripts) + **Gemini / ElevenLabs** (TTS). **Local TTS (`127.0.0.1`) only runs on desktop** unless you host a TTS server on your local network and enter its LAN URL.
-- **Background playback:** Allow background activity / disable battery optimization for Lemur or Kiwi Browser in Android settings so audio doesn't pause when the screen locks.
-- **Updating later:** Download the newer release `.zip`, remove the old unpacked extension, and load the new `.zip`.
+
+- **Desktop site is no longer required.** Use native mobile mode and the floating Radio controls.
+- **API providers on phone:** Use Gemini or Sign in with ChatGPT (scripts), plus Gemini or ElevenLabs (TTS). Local TTS requires a reachable server; the phone's `127.0.0.1` is not your desktop.
+- **Background playback:** If Android suspends the browser, allow background activity for Edge Canary in Android settings.
+- **Updating later:** Install a newer signed CRX using the same developer option. The original signing identity is retained for this release.
+- Edge Canary is a pre-release browser; its settings and extension support may change in future builds.
 
 ### iPhone / iOS Note
 iOS Safari and iOS Chrome do not support sideloading unpacked Chrome MV3 extensions directly. On iPhone, use a desktop browser or Android device to run Horizon Radio.
