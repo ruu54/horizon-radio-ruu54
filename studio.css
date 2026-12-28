@@ -56,3 +56,38 @@
 .hr-on-air-light{display:inline-block;vertical-align:middle;width:8px;height:8px;margin:0 8px 2px 0;border-radius:50%;background:#ff5264;box-shadow:0 0 6px #ff526480;animation:hr-air-pulse 1.8s ease-in-out infinite}
 @keyframes hr-air-pulse{0%,100%{opacity:.58;box-shadow:0 0 0 0 #ff526430}50%{opacity:1;box-shadow:0 0 0 4px #ff526420,0 0 8px #ff526490}}
 @media(prefers-reduced-motion:reduce){.hr-on-air-light{animation:none}}
+
+/* Mobile player does not have desktop .middle-controls-buttons. */
+.hr-mobile-label{display:none}
+.hr-mobile-layout .hr-mobile-controls{
+  position:fixed;right:12px;bottom:calc(106px + env(safe-area-inset-bottom,0px));
+  z-index:9997;max-width:calc(100vw - 24px);padding:4px 6px;
+  box-sizing:border-box;border:1px solid #8085ff70;border-radius:25px;
+  background:#171925f5;color:#fff;box-shadow:0 4px 16px #0008;
+  font:600 13px/1.25 system-ui;
+}
+.hr-mobile-layout .hr-radio-controls{gap:4px!important}
+.hr-mobile-layout .hr-mobile-label{display:block;padding-left:6px;white-space:nowrap}
+.hr-mobile-layout .hr-mobile-controls button{width:44px;height:44px;display:grid;place-items:center;padding:10px!important;touch-action:manipulation;color:#fff}
+.hr-mobile-layout .hr-mobile-controls button svg{width:20px;height:20px}
+.hr-mobile-layout .hr-mobile-controls .hidden.lg\:block{display:none!important}
+.hr-mobile-layout .hr-modal-root{position:fixed;inset:0;z-index:2147483646;padding:8px!important;box-sizing:border-box}
+.hr-mobile-layout .hr-modal-root .modal-container{width:100%;max-width:100%;max-height:calc(100dvh - 16px)!important;overflow:hidden;min-width:0;border-radius:18px;background:#161821;color:white}
+.hr-mobile-layout .hr-modal-root .modal-header{padding:12px!important;gap:8px!important;flex-wrap:wrap}
+.hr-mobile-layout .hr-modal-root .modal-header>div{gap:8px!important;min-width:0;flex-wrap:wrap}
+.hr-mobile-layout .hr-modal-root .modal-header h1{font-size:19px;line-height:1.2}
+.hr-mobile-layout .hr-modal-root .modal-header p{font-size:12px}
+.hr-mobile-layout .hr-modal-root .modal-header button{min-height:44px;padding:8px!important}
+.hr-mobile-layout .hr-modal-root .modal-container>.px-10{padding:8px 12px!important}
+.hr-mobile-layout .hr-modal-root .custom-scrollbar{min-height:0;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.hr-mobile-layout .hr-modal-root .custom-scrollbar>.p-10{padding:14px!important}
+.hr-mobile-layout .hr-modal-root section{min-width:0;overflow-wrap:anywhere}
+.hr-mobile-layout .hr-modal-root .hr-studio{font-size:14px;gap:12px}
+.hr-mobile-layout .hr-modal-root :is(input,textarea,select){max-width:100%;font-size:16px}
+.hr-mobile-layout .hr-modal-root .hr-grid,.hr-mobile-layout .hr-modal-root .hr-topics,.hr-mobile-layout .hr-modal-root .hr-languages{grid-template-columns:minmax(0,1fr)}
+.hr-mobile-layout .hr-modal-root .grid-cols-2{grid-template-columns:minmax(0,1fr)}
+.hr-mobile-layout .hr-modal-root .hr-editor{padding:12px}
+.hr-mobile-layout .hr-modal-root .space-y-16> *+*{margin-top:24px!important}
+.hr-mobile-layout .hr-modal-root .gap-12{gap:16px!important}
+.hr-mobile-layout .hr-modal-root .modal-footer{padding:12px!important;flex-wrap:wrap}
+.hr-mobile-layout .hr-call{bottom:calc(166px + env(safe-area-inset-bottom,0px));right:12px;max-width:calc(100vw - 24px)}

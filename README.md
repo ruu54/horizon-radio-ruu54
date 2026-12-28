@@ -25,25 +25,25 @@ Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** 
 
 ## Install on Phone (Android)
 
-Download the pre-packaged release zip — **`horizon-radio-ruu54-v1.1.8.zip`** — from the [**Releases**](https://github.com/ruu54/horizon-radio-ruu54/releases/latest) page. It has `manifest.json` directly at the zip root so mobile browsers can install it without repacking.
+Download the matching pre-packaged release ZIP from [**Releases**](https://github.com/ruu54/horizon-radio-ruu54/releases) when published, or run `python scripts/package-release.py` from the repository to make **`horizon-radio-ruu54-v1.1.9.zip`**. The package has `manifest.json` at its root and portable forward-slash entry names; GitHub’s automatic source ZIP is not the installable package.
 
 ### Option A: Lemur Browser (Recommended)
 1. Install **Lemur Browser** from the Google Play Store.
-2. Download `horizon-radio-ruu54-v1.1.8.zip` from Releases to your phone.
+2. Download or generate `horizon-radio-ruu54-v1.1.9.zip` to your phone.
 3. Open Lemur Browser → tap the **menu / extensions icon** → **Extensions**.
-4. Enable **Developer mode**, choose **Import local extension** (or load `.zip` / `.crx`), and select `horizon-radio-ruu54-v1.1.8.zip`.
+4. Enable **Developer mode**, choose **Import local extension** (or load `.zip` / `.crx`), and select `horizon-radio-ruu54-v1.1.9.zip`.
 5. Go to `https://music.youtube.com`.
 
 ### Option B: Kiwi Browser
 1. Install **Kiwi Browser** from the Google Play Store.
-2. Download `horizon-radio-ruu54-v1.1.8.zip` from Releases.
+2. Download or generate `horizon-radio-ruu54-v1.1.9.zip`.
 3. Open Kiwi → tap **⋮ (top-right)** → **Extensions** (or go to `kiwi://extensions`).
 4. Toggle **Developer mode** on.
-5. Tap **+(from .zip/.crx/.user.js)** and select `horizon-radio-ruu54-v1.1.8.zip`.
+5. Tap **+(from .zip/.crx/.user.js)** and select `horizon-radio-ruu54-v1.1.9.zip`.
 6. Go to `https://music.youtube.com`.
 
 ### Important Mobile Tips
-- **Enable "Desktop site"** on `music.youtube.com` in your browser menu. Horizon Radio attaches to YouTube Music's desktop player bar and progress bar.
+- **Desktop site is no longer required.** Leave the browser in mobile mode. Use the floating Radio pill (settings and Call/SMS) to configure your station. Desktop mode still uses the regular player-bar controls. Mobile playback and provider availability depend on the browser.
 - **API providers on phone:** Use **Gemini** (API key) or **Sign in with ChatGPT** (scripts) + **Gemini / ElevenLabs** (TTS). **Local TTS (`127.0.0.1`) only runs on desktop** unless you host a TTS server on your local network and enter its LAN URL.
 - **Background playback:** Allow background activity / disable battery optimization for Lemur or Kiwi Browser in Android settings so audio doesn't pause when the screen locks.
 - **Updating later:** Download the newer release `.zip`, remove the old unpacked extension, and load the new `.zip`.
