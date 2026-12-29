@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Horizon Radio (ruu54)",
-  "version": "1.1.8",
+  "version": "1.2.0",
   "description": "Custom AI Radio DJ & Voice-Overs for YouTube Music (ruu54 build)",
   "icons": {
     "16": "icon.png",

@@ -329,3 +329,35 @@ html.fm-dark .fm-desk .fm-work :is(.fm-pages,.fm-listener) button:is(.fm-load,.s
 @media(max-width:700px){.fm-head{flex-wrap:wrap;gap:6px}.fm-head>div{flex:1 0 100%}}
 @media(max-width:390px){.fm-head button.fm-auto{font-size:11px}}
 @media(prefers-reduced-motion:no-preference){.fm-auto i:after{transition:transform .15s}}
+
+/* Native YouTube Music mobile player */
+#horis-controls-container.hr-mobile-controls{
+ position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(108px + env(safe-area-inset-bottom));
+ z-index:9997;max-width:calc(100vw - 20px);touch-action:manipulation
+}
+#horis-controls-container.hr-mobile-controls .fm-meter{display:flex}
+#horis-controls-container.hr-mobile-controls .fm-strip{height:54px}
+#horis-controls-container.hr-mobile-controls .fm-strip :is(.fm-key,.fm-start,.fm-display){min-width:44px;height:44px}
+#horis-controls-container.hr-mobile-controls .fm-strip .fm-display{width:122px}
+.hr-mobile-layout .hr-call{bottom:calc(170px + env(safe-area-inset-bottom));right:10px;max-width:calc(100vw - 20px)}
+@media(max-width:800px){
+ dialog.fm-desk{width:100vw;height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+ .fm-desk .fm-side{padding:8px 10px;gap:6px;min-width:0}
+ .fm-desk .fm-jumps{min-width:0;max-width:100%;overscroll-behavior-x:contain}
+ .fm-desk .fm-jumps button,.fm-desk .fm-head button{min-height:42px}
+ .fm-desk .fm-head{padding:6px 10px;gap:6px}
+ .fm-desk .fm-head h1{font-size:17px;letter-spacing:0}
+ .fm-desk .fm-head small{display:none}
+ .fm-desk .fm-section{padding:10px}
+ .fm-desk :is(.fm-box,.fm-region>div,.fm-mix,.fm-options){padding:12px;min-width:0;overflow-wrap:anywhere}
+ .fm-desk .fm-section :is(.fm-split,.hr-grid,.hr-languages,.fm-mix,.fm-options){grid-template-columns:minmax(0,1fr)}
+ .fm-desk .fm-pages :is(input,select,textarea){max-width:100%;font-size:16px;min-width:0}
+ .fm-desk .fm-pages{overscroll-behavior:contain}
+ .fm-desk .fm-work .fm-close{margin-left:auto}
+ .fm-desk .fm-head .fm-saved{display:block;position:absolute;bottom:8px;right:12px;pointer-events:none;z-index:5;background:#152321;color:white;border-radius:9px;padding:6px 10px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #horis-controls-container.hr-mobile-controls{bottom:calc(70px + env(safe-area-inset-bottom))}
+ .fm-desk .fm-head>div{flex:auto}
+ .fm-desk .fm-head h1{display:none}
+}

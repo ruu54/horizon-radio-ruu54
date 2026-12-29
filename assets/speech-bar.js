@@ -1,3 +1,4 @@
+import {progressElement} from './mobile.js'
 export function speechSpan(start,end,duration){
   if(![start,end,duration].every(Number.isFinite)||duration<=0||start<0||start>=duration||end<=start)return null
   return {left:100*start/duration,width:100*(Math.min(end,duration)-start)/duration}
@@ -26,7 +27,7 @@ export function speechBar(){
       active.end=position+Math.max(0,remaining)*speed
     }
     if(!(duration>0)||!spans.length){layer?.remove();return}
-    const bar=document.querySelector('#progress-bar')
+    const bar=progressElement()||document.querySelector('#progress-bar')
     const selector='#sliderBar, #progressContainer, #sliderContainer'
     const rail=bar?.shadowRoot?.querySelector(selector)||bar?.querySelector(selector)||bar
     const rect=rail?.getBoundingClientRect()

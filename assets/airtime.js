@@ -180,7 +180,7 @@ function PlayerTimerControl({R,mixer,value,minutes,idle,setConfigured,caption}) 
   }
   function startStation(){
     const play=()=>{
-      const videos=Array.from(document.querySelectorAll('video'))
+      const videos=Array.from(document.querySelectorAll('video, ytmusic-player audio, #movie_player audio, audio.html5-main-video'))
       const video=videos.find(v=>!v.paused)||videos.find(v=>v.currentSrc||v.src)
       if(video){
         if(video.paused)video.play().catch(()=>setError('Press Play in YouTube Music.'))
@@ -283,7 +283,7 @@ function AudioMeter({R,mixer}){
         bars.forEach((bar,i)=>bar.style.height=[6,12,9,19,12,6,9][i]+'px')
         return
       }
-      if(!video?.isConnected||video.paused)video=document.querySelector('video.html5-main-video,video')
+      if(!video?.isConnected||video.paused)video=document.querySelector('video.html5-main-video,video,ytmusic-player audio,#movie_player audio,audio.html5-main-video')
       const sources=new Set(activeSpeechNodes)
       if(video&&!video.paused&&!video.muted&&video.volume>0){
         if(!video._horisGainNode&&attempted!==video){
