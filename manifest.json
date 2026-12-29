@@ -17,6 +17,7 @@
   "host_permissions": [
     "https://music.youtube.com/*",
     "https://generativelanguage.googleapis.com/*",
+    "https://texttospeech.googleapis.com/*",
     "https://suggestqueries.google.com/*",
     "https://auth.openai.com/*",
     "https://api.openai.com/*",
@@ -25,8 +26,8 @@
     "*://*.ggpht.com/*",
     "*://localhost:*/*",
     "http://127.0.0.1:*/*",
-    "wss://horizon-api.matejpesl.cz/*",
-    "https://api.elevenlabs.io/*"
+    "https://api.elevenlabs.io/*",
+    "https://*.tts.speech.microsoft.com/*"
   ],
   "background": {
     "service_worker": "service-worker-loader.js",

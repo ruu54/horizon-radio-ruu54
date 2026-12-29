@@ -48,24 +48,42 @@ export const chatgptScripts = ['gpt-5-mini','gpt-5-nano','gpt-5','gpt-6.2-sol']
 export const speech = ['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts','gemini-2.5-pro-preview-tts']
 export const elevenModels = ['eleven_multilingual_v2','eleven_flash_v2_5','eleven_turbo_v2_5','eleven_v3']
 export const localModels = ['kokoro','edge-tts']
+export const cloudTtsModels = ['Chirp3-HD','Neural2','Wavenet','Standard']
+export const azureModels = ['neural','dragonhd']
 export function config(s) {
   const eleven = s.provider === 'ElevenLabs'
   const local = s.provider === 'Local'
+  const cloudTts = s.provider === 'GoogleCloud'
+  const azure = s.provider === 'Azure'
   const chatgpt = s.scriptProvider === 'ChatGPT'
   const localPreset = s.localPreset === 'edge' ? 'edge' : 'kokoro'
   const defaultLocalModel = localPreset === 'edge' ? 'edge-tts' : 'kokoro'
   const defaultLocalHost = localPreset === 'edge' ? 'en-US-GuyNeural' : 'af_heart'
   const defaultLocalGuest = localPreset === 'edge' ? 'en-US-AriaNeural' : 'am_michael'
+  const cloudLang = {en:'en-US',id:'id-ID',ja:'ja-JP',cs:'cs-CZ'}[s.language] || 'en-US'
+  const cloudTier = s.cloudTtsModel || cloudTtsModels[0]
+  const defaultCloudHost = cloudTier==='Chirp3-HD' ? cloudLang+'-Chirp3-HD-Kore'
+    : cloudTier==='Neural2' ? (cloudLang==='ja-JP'?'ja-JP-Neural2-B':'en-US-Neural2-F')
+    : cloudTier==='Wavenet' ? (cloudLang==='id-ID'?'id-ID-Wavenet-A':cloudLang==='ja-JP'?'ja-JP-Wavenet-A':cloudLang==='cs-CZ'?'cs-CZ-Wavenet-A':'en-US-Wavenet-F')
+    : (cloudLang==='id-ID'?'id-ID-Standard-A':'en-US-Standard-F')
+  const defaultCloudGuest = cloudTier==='Chirp3-HD' ? cloudLang+'-Chirp3-HD-Puck'
+    : cloudTier==='Neural2' ? (cloudLang==='ja-JP'?'ja-JP-Neural2-C':'en-US-Neural2-D')
+    : cloudTier==='Wavenet' ? (cloudLang==='id-ID'?'id-ID-Wavenet-B':cloudLang==='ja-JP'?'ja-JP-Wavenet-C':'en-US-Wavenet-D')
+    : (cloudLang==='id-ID'?'id-ID-Standard-B':'en-US-Standard-D')
+  const defaultAzureHost = {en:'en-US-JennyNeural',ja:'ja-JP-NanamiNeural',id:'id-ID-GadisNeural',cs:'cs-CZ-VlastaNeural'}[s.language] || 'en-US-JennyNeural'
+  const defaultAzureGuest = {en:'en-US-GuyNeural',ja:'ja-JP-KeitaNeural',id:'id-ID-ArdiNeural',cs:'cs-CZ-AntoninNeural'}[s.language] || 'en-US-GuyNeural'
   const exact = (id,list) => id === 'PRO' ? list.at(-1) : !id || id === 'FLASH' ? list[0] : id
   return {
     eleven,
     local,
+    cloudTts,
+    azure,
     chatgpt,
     scriptProvider: chatgpt ? 'ChatGPT' : 'Gemini',
     text: chatgpt ? (s.chatgptModel || s.chatgptCatalog?.[0] || chatgptScripts[0]) : exact(s.textModel,scripts),
-    model: eleven ? s.elevenModel || elevenModels[0] : local ? s.localModel || defaultLocalModel : exact(s.ttsModel,speech),
-    host: eleven ? s.elevenHost : local ? s.localHost || defaultLocalHost : s.djVoice || 'kore',
-    guest: eleven ? s.elevenGuest : local ? s.localGuest || defaultLocalGuest : s.secondaryDjVoice || 'sulafat',
+    model: eleven ? s.elevenModel || elevenModels[0] : local ? s.localModel || defaultLocalModel : cloudTts ? cloudTier : azure ? (s.azureModel || azureModels[0]) : exact(s.ttsModel,speech),
+    host: eleven ? s.elevenHost : local ? s.localHost || defaultLocalHost : cloudTts ? s.cloudTtsHost || defaultCloudHost : azure ? s.azureHost || defaultAzureHost : s.djVoice || 'kore',
+    guest: eleven ? s.elevenGuest : local ? s.localGuest || defaultLocalGuest : cloudTts ? s.cloudTtsGuest || defaultCloudGuest : azure ? s.azureGuest || defaultAzureGuest : s.secondaryDjVoice || 'sulafat',
     dual:!!s.dualDjMode && (!eleven || s.elevenModel === 'eleven_v3')
   }
 }
@@ -147,16 +165,8 @@ export function planMidSong(state,s,now=Date.now(),random=Math.random,available=
   }
   const choices=(s.elements ?? defaults).filter(id=>songTopics.includes(id) && !s.hiddenTopics?.includes(id))
   if(!welcome && !choices.length) return {segment:'SILENCE',midSong:true,sweeper:null}
-  let topic=choices.length?selectTopic(state,s,choices,now,random).topic:null
-  if(!topic && choices.length) {
-    // All enabled song topics are on cooldown: fall back to the least-recently-aired
-    // topic (preferring not to repeat the previous one) so mid-song drop-ins don't starve.
-    const pool=choices.length>1?choices.filter(id=>id!==state.previous):choices
-    const airedAt=id=>state.aired?.[id] || 0
-    const oldest=Math.min(...pool.map(airedAt))
-    const tied=pool.filter(id=>airedAt(id)===oldest)
-    topic=tied[Math.floor(random()*tied.length)]
-  }
+  const topic=choices.length?selectTopic(state,s,choices,now,random).topic:null
+  if(!welcome&&!topic)return {segment:'SILENCE',midSong:true,sweeper:null}
   if(!extra) {
     state.midSongCount=0
     if(randomized) state.midSongNext=1+Math.floor(random()*3)

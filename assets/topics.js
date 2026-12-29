@@ -21,9 +21,9 @@ export function TopicPicker({R,s,patch}) {
     edit(null)
   }
   function remove(id){
-    const topicMinutes={...s.topicMinutes}
-    if(!topics[id])delete topicMinutes[id]
-    patch({topicMinutes,elements:chosen.filter(v=>v!==id),...(topics[id]?{hiddenTopics:[...hidden,id]}:{customTopics:custom.filter(t=>t.id!==id)})})
+    const topicWeights={...s.topicWeights}
+    if(!topics[id])delete topicWeights[id]
+    patch({topicWeights,elements:chosen.filter(v=>v!==id),...(topics[id]?{hiddenTopics:[...hidden,id]}:{customTopics:custom.filter(t=>t.id!==id)})})
     if(draft?.id===id)edit(null)
   }
   const scope=s.newsScope || 'Any region', selected=s.newsBeats || []
@@ -37,20 +37,20 @@ export function TopicPicker({R,s,patch}) {
     if(!subject || repeated)return
     const old=newsDraft.original
     const rename=name=>name===old?subject:name
-    const topicMinutes={...s.topicMinutes}
-    if(old && old!==subject && topicMinutes[subjectKey(old)]){
-      topicMinutes[subjectKey(subject)]=topicMinutes[subjectKey(old)]
-      delete topicMinutes[subjectKey(old)]
+    const topicWeights={...s.topicWeights}
+    if(old && old!==subject && topicWeights[subjectKey(old)]!=null){
+      topicWeights[subjectKey(subject)]=topicWeights[subjectKey(old)]
+      delete topicWeights[subjectKey(old)]
     }
-    patch({topicMinutes,customBeats:old?extra.map(rename):[...extra,subject],
+    patch({topicWeights,customBeats:old?extra.map(rename):[...extra,subject],
       newsBeats:old?selected.map(rename):[...selected,subject]})
     setDraft(null)
   }
   function removeSubject(name){
     if(newsDraft?.original===name)setDraft(null)
-    const topicMinutes={...s.topicMinutes}
-    if(!beats.includes(name))delete topicMinutes[subjectKey(name)]
-    patch({topicMinutes,newsBeats:selected.filter(v=>v!==name),
+    const topicWeights={...s.topicWeights}
+    if(!beats.includes(name))delete topicWeights[subjectKey(name)]
+    patch({topicWeights,newsBeats:selected.filter(v=>v!==name),
       ...(beats.includes(name)?{hiddenBeats:[...hiddenBeats,name]}:{customBeats:extra.filter(v=>v!==name)})})
   }
   return h('div',{className:'hr-picker'},
@@ -90,6 +90,6 @@ export function TopicPicker({R,s,patch}) {
       h('div',{className:'hr-grid'},
         field('Coverage',h('select',{value:scope,onChange:e=>patch({newsScope:e.target.value})},
           ...['Any region','Local','National','International'].map(v=>h('option',{key:v},v)))),
-        ['Local','National'].includes(scope) && h('small',null,newsArea(s)?'Using Region & Location · '+newsArea(s):'Set Region & Location above to enable this coverage.')),
+        ['Local','National'].includes(scope) && h('small',null,newsArea(s)?'Using Region & Location · '+newsArea(s):'Open Language & location and set your region to enable this coverage.')),
       field('Custom news brief · optional',h('textarea',{rows:3,value:s.newsBrief || '',placeholder:'Focus on football transfers and upcoming matches. No score spoilers.',onChange:e=>patch({newsBrief:e.target.value})}))))
 }

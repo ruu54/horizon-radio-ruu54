@@ -4,12 +4,15 @@ import {Jingle} from './jingle.js'
 import {RegionLocation} from './location.js'
 import {TopicPicker} from './topics.js'
 import {Timing} from './timing.js'
-import {config,voices,lengths,styles,scripts,chatgptScripts,speech,elevenModels,localModels,region,defaults,songTopics} from './studio.js'
+import {config,voices,lengths,styles,scripts,chatgptScripts,speech,elevenModels,localModels,cloudTtsModels,azureModels,region,defaults,songTopics} from './studio.js'
 import {localPresetConfig} from './local-tts.js'
+import {filterCloudVoices,DEFAULT_CLOUD_VOICES} from './cloud-tts.js'
+import {AZURE_REGIONS,AZURE_TIERS,DEFAULT_AZURE_VOICES,filterAzureVoices} from './azure-tts.js'
 
-export function Studio({react:R,settings:s,save,section,names,profiles}) {
+export function Studio({react:R,settings:s,save,section,names,profiles,view,openSetup,initialProvider}) {
   const h=R.createElement
   const [message,status]=R.useState('')
+  const [selectedProvider,pickProvider]=R.useState(initialProvider||'Gemini')
   const [busy,setBusy]=R.useState(false)
   const [lastError,setLastError]=R.useState('')
   const [chatgptState,setChatgptState]=R.useState({signedIn:false,user:null,hasPending:false})
@@ -32,7 +35,7 @@ export function Studio({react:R,settings:s,save,section,names,profiles}) {
   const player=R.useRef(null)
   const current=R.useRef(s)
   current.current=s
-  const {eleven,local,chatgpt,host,guest,model,text,dual}=config(s)
+  const {eleven,local,cloudTts,azure,chatgpt,host,guest,model,text,dual}=config(s)
   const allowPair=!eleven || model==='eleven_v3'
   const stop=()=>{ player.current?.pause(); player.current=null }
   const attempt=R.useRef(0)
@@ -52,23 +55,69 @@ export function Studio({react:R,settings:s,save,section,names,profiles}) {
     if(!options.some(([id])=>id===value)) options.unshift([value||'',value?value+' (not listed — choose another)':'Choose a voice…'])
     return field(label,h('select',{value:value||'',onChange:fn},...options.map(([id,name])=>h('option',{key:id,value:id,disabled:!id},name))))
   }
+  const box=(title,...parts)=>h('div',{className:'fm-box'},h('h2',null,title),...parts)
+  const split=(left,right)=>h('div',{className:'fm-split'},left,right)
   function panel(...items) {
+    if(section==='station'){
+      const [identity,note,clock,jingle]=items
+      items=view==='jingles'?[split(jingle,box('Jingle timing',h(Timing,{R,s,patch,jingles:true})))]:[split(box('Station identity',identity,note),clock)]
+    }
+    if(section==='voices'){
+      const [info,voices,pair,warning,expression,preview,note]=items
+      items=[split(box('Host lineup',info,voices,pair,warning,preview,note),box('Delivery',expression))]
+    }
+    if(section==='show'){
+      const [breaks,note,drops,characters,custom,heading,brief,topics,timing,instructions]=items
+      if(view==='persona')items=[split(box('On-air character',characters,custom),box('Direction for the DJ',instructions))]
+      if(view==='schedule')items=[split(box('Between songs',breaks,note),drops)]
+      if(view==='topics')items=[split(box('Commentary topics',brief,topics),box('Topic probabilities',timing))]
+    }
     return h('div',{className:'hr-studio',onKeyDown:e=>e.stopPropagation()},...items,
       h('div',{role:'status',className:'hr-status'},message))
+  }
+  function elevenControls(){
+    const list=s.elevenCatalog?.list||[]
+    const selected=s.elevenModel||elevenModels[0]
+    const activate=values=>patch({provider:'ElevenLabs',...values})
+    function picker(label,key,other){
+      const id=s[key]||''
+      const options=list.filter(([v])=>v!==s[other])
+      if(id&&!options.some(([v])=>v===id))options.unshift([id,'Saved ID · '+id.slice(-5)])
+      return h('div',{className:'hr-editor',key},
+        options.length>0&&select(label,id,options,e=>activate({[key]:e.target.value})),
+        id&&button('Check '+label.toLowerCase()+' voice',async()=>{
+          setBusy(true);status('Checking Voice ID…')
+          try{
+            const result=await chrome.runtime.sendMessage({type:'RADIO_CATALOG',data:{eleven:true,checkVoice:id,elevenKey:s.elevenKey}})
+            if(result.error)throw Error(result.error)
+            if(current.current[key]===id)status('Voice found · '+result.name+' · Speech generation has not been tested.')
+          }catch(e){status(e.message)}finally{setBusy(false)}
+        }),
+        h(VoiceId,{R,label,other:s[other],apply:value=>activate({[key]:value})}))
+    }
+    return h('div',{className:'hr-editor'},
+      !s.elevenKey&&hint('Add your key in Advanced → API credentials → ElevenLabs.'),
+      view==='credentials'?eleven?h('strong',null,'✓ ElevenLabs is your speech provider'):
+        button('Use ElevenLabs',()=>activate({})):
+        s.elevenKey&&button('Load ElevenLabs voices',()=>refresh(true)),
+      select('ElevenLabs model',selected,s.elevenCatalog?.models||elevenModels,e=>activate({elevenModel:e.target.value})),
+      hint('Choose a voice from the loaded list or paste a Voice ID from ElevenLabs. Choosing a voice or model activates ElevenLabs.'),
+      picker('Primary host','elevenHost','elevenGuest'),
+      selected==='eleven_v3'&&s.dualDjMode&&picker('Co-host','elevenGuest','elevenHost'))
   }
   async function refresh(isEleven) {
     const key=isEleven?'elevenKey':'apiKey'
     setBusy(true); status('Loading catalog…')
     try {
-      const result=await chrome.runtime.sendMessage({type:'RADIO_CATALOG',data:{eleven:isEleven}})
+      const result=await chrome.runtime.sendMessage({type:'RADIO_CATALOG',data:{eleven:isEleven,...(isEleven?{elevenKey:s.elevenKey}:{})}})
       if(current.current[key]!==s[key]) throw Error('Key changed. Refresh again.')
       if(result.error) throw Error(result.error)
       if(isEleven) {
         const {models,list}=result
-        const pick=id=>list.some(([v])=>v===id)
-        const first=pick(s.elevenHost)?s.elevenHost:list[0][0]
-        patch({elevenCatalog:result,elevenHost:first,elevenGuest:pick(s.elevenGuest)&&s.elevenGuest!==first?s.elevenGuest:list.find(([v])=>v!==first)?.[0] || ''})
-        status(models.length+' models · '+list.length+' voices loaded. Choose your hosts in General.')
+        const first=current.current.elevenHost||list[0]?.[0]||''
+        const second=current.current.elevenGuest
+        patch({elevenCatalog:result,elevenHost:first,elevenGuest:second&&second!==first?second:''})
+        status(list.length+' voices loaded. '+(result.fallback?'Showing built-in models. ':'')+(!list.length?'Paste a Voice ID below.':''))
       } else {
         patch({googleCatalog:result})
         status(result.scripts.length+' script models · '+result.speech.length+' speech models listed. Check your selections.')
@@ -150,24 +199,122 @@ export function Studio({react:R,settings:s,save,section,names,profiles}) {
       status('Run once in Horizon Radio folder: '+cmd)
     }
   }
+  async function refreshCloudTts() {
+    const key=(current.current.googleCloudTtsKey || '').trim()
+    setBusy(true); status('Loading Google Cloud TTS voices…')
+    try {
+      const result=await chrome.runtime.sendMessage({type:'RADIO_CATALOG',data:{provider:'GoogleCloud',apiKey:key}})
+      if(result?.error) throw Error(result.error)
+      if(current.current.googleCloudTtsKey!==key)throw Error('Key changed. Refresh again.')
+      const models=result.models?.length?result.models:cloudTtsModels
+      const nextModel=models.includes(current.current.cloudTtsModel)?current.current.cloudTtsModel:models[0]
+      const pairs=filterCloudVoices(result.voices,nextModel,current.current.language || 'en')
+      const pick=id=>pairs.some(([v])=>v===id)
+      const first=pick(current.current.cloudTtsHost)?current.current.cloudTtsHost:(pairs[0]?.[0] || '')
+      const second=pick(current.current.cloudTtsGuest)&&current.current.cloudTtsGuest!==first
+        ? current.current.cloudTtsGuest
+        : (pairs.find(([v])=>v!==first)?.[0] || '')
+      patch({googleCloudCatalog:result,cloudTtsModel:nextModel,cloudTtsHost:first,cloudTtsGuest:second})
+      status(models.length+' tiers · '+result.voices.length+' Google Cloud voices loaded. Choose your hosts in General.')
+    } catch(e){status(e.message)} finally {setBusy(false)}
+  }
+  async function refreshAzure() {
+    const apiKey=(current.current.azureKey || '').trim()
+    const reg=(current.current.azureRegion || 'eastus').trim() || 'eastus'
+    setBusy(true); status('Loading Azure Speech voices…')
+    try {
+      const result=await chrome.runtime.sendMessage({type:'RADIO_CATALOG',data:{provider:'Azure',apiKey,region:reg}})
+      if(result?.error) throw Error(result.error)
+      if(current.current.azureKey!==apiKey||(current.current.azureRegion?.trim()||'eastus')!==reg)throw Error('Key or region changed. Refresh again.')
+      const models=result.models?.length?result.models:azureModels
+      const nextModel=models.includes(current.current.azureModel)?current.current.azureModel:models[0]
+      const pairs=filterAzureVoices(result.voices,nextModel,current.current.language || 'en')
+      const pick=id=>pairs.some(([v])=>v===id)
+      const first=pick(current.current.azureHost)?current.current.azureHost:(pairs[0]?.[0] || '')
+      const second=pick(current.current.azureGuest)&&current.current.azureGuest!==first
+        ? current.current.azureGuest
+        : (pairs.find(([v])=>v!==first)?.[0] || '')
+      patch({azureRegion:reg,azureCatalog:result,azureModel:nextModel,azureHost:first,azureGuest:second})
+      status(models.length+' tier(s) · '+result.voices.length+' Azure voices loaded. Choose your hosts & styles in General.')
+    } catch(e){status(e.message)} finally {setBusy(false)}
+  }
+  function onSpeechModelChange(e) {
+    const val=e.target.value
+    if(eleven) return patch({elevenModel:val})
+    if(local) return patch({localModel:val})
+    if(cloudTts){
+      const pairs=filterCloudVoices(current.current.googleCloudCatalog?.voices || DEFAULT_CLOUD_VOICES,val,current.current.language || 'en')
+      const pick=id=>pairs.some(([v])=>v===id)
+      const first=pick(current.current.cloudTtsHost)?current.current.cloudTtsHost:(pairs[0]?.[0] || '')
+      const second=pick(current.current.cloudTtsGuest)&&current.current.cloudTtsGuest!==first
+        ? current.current.cloudTtsGuest
+        : (pairs.find(([v])=>v!==first)?.[0] || '')
+      return patch({cloudTtsModel:val,cloudTtsHost:first,cloudTtsGuest:second})
+    }
+    if(azure){
+      const pairs=filterAzureVoices(current.current.azureCatalog?.voices || DEFAULT_AZURE_VOICES,val,current.current.language || 'en')
+      const pick=id=>pairs.some(([v])=>v===id)
+      const first=pick(current.current.azureHost)?current.current.azureHost:(pairs[0]?.[0] || '')
+      const second=pick(current.current.azureGuest)&&current.current.azureGuest!==first
+        ? current.current.azureGuest
+        : (pairs.find(([v])=>v!==first)?.[0] || '')
+      return patch({azureModel:val,azureHost:first,azureGuest:second})
+    }
+    return patch({ttsModel:val})
+  }
   if(section==='models') {
     const google=s.googleCatalog
     const chatgptChoices=s.chatgptCatalog?.length?s.chatgptCatalog:chatgptScripts
     const identityLabel=chatgptState.user?.email || chatgptState.user?.name || 'your ChatGPT account'
     const activePreset=localPresetConfig(s.localPreset)
-    const speechOptions=eleven?s.elevenCatalog?.models || elevenModels:local?(s.localCatalog?.models?.length?s.localCatalog.models:localModels):google?.speech?.length?google.speech:speech
-    return panel(
-      lastError && hint('Last broadcast error · '+lastError),
-      field('Script provider',grid(
-        h('button',{type:'button',disabled:busy,'aria-pressed':!chatgpt,onClick:()=>patch({scriptProvider:'Gemini'})},'Google Gemini'),
-        h('button',{type:'button',disabled:busy,'aria-pressed':chatgpt,onClick:()=>patch({scriptProvider:'ChatGPT'})},'ChatGPT (Sign in)'))),
-      grid(chatgpt
-          ? select('Script · ChatGPT',text,chatgptChoices,update('chatgptModel'))
-          : select('Script · Google Gemini',text,google?.scripts || scripts,update('textModel')),
-        select('Speech provider',s.provider || 'Gemini',['Gemini','ElevenLabs','Local'],update('provider'))),
-      select('Speech model',model,speechOptions,update(eleven?'elevenModel':local?'localModel':'ttsModel')),
-      hint('Refresh to check available models. Defaults are built in. Live calls use Gemini separately.'),
-      grid(button('Refresh Gemini models',()=>refresh(false)),button('Load ElevenLabs models & voices',()=>refresh(true))),
+    const speechOptions=eleven?s.elevenCatalog?.models || elevenModels
+      : local?(s.localCatalog?.models?.length?s.localCatalog.models:localModels)
+      : cloudTts?(s.googleCloudCatalog?.models?.length?s.googleCloudCatalog.models:cloudTtsModels)
+      : azure?(AZURE_TIERS.filter(([id])=>(s.azureCatalog?.models || ['neural']).includes(id)))
+      : google?.speech?.length?google.speech:speech
+    const services={
+      Gemini:['Google Gemini','apiKey','googleCatalog','Scripts, Gemini speech and live studio calls. Live calls use this key even when you choose another DJ voice.','Refresh Gemini models',()=>refresh(false)],
+      ElevenLabs:['ElevenLabs','elevenKey','elevenCatalog','Speech and voice previews. Allow access to models, voices and speech generation.','Load ElevenLabs models & voices',()=>refresh(true)],
+      GoogleCloud:['Google Cloud TTS','googleCloudTtsKey','googleCloudCatalog','Speech only. Use a Google Cloud key with Text-to-Speech enabled. This is separate from Gemini.','Load Google Cloud voices',refreshCloudTts],
+      Azure:['Azure Speech','azureKey','azureCatalog','Speech only. The key and region must belong to the same Azure Speech resource.','Load Azure voices',refreshAzure]
+    }
+    const voiceId=s.provider||'Gemini'
+    const role=id=>[(!chatgpt&&id==='Gemini')&&'Scripts',voiceId===id&&'Speech',id==='Gemini'&&'Live calls'].filter(Boolean).join(' · ')
+    const summary=id=>id==='ChatGPT'?(chatgptState.signedIn?'Signed in':'Sign-in required'):id==='Local'?'Local server':s[services[id]?.[1]]?.trim()?'Key saved':'No key'
+    if(view==='credentials'){
+      const id=services[selectedProvider]?selectedProvider:'Gemini'
+      const [title,key,catalog,note,action,load]=services[id]
+      return panel(h('div',{className:'fm-key-layout'},
+        h('nav',{'aria-label':'API providers',className:'fm-key-nav'},
+          ...Object.keys(services).map(code=>h('button',{type:'button',key:code,disabled:busy,'aria-pressed':code===id,
+            onClick:()=>{pickProvider(code);status('')}},
+            h('span',null,services[code][0]),h('small',{'data-saved':!!s[services[code][1]]?.trim()},summary(code))))),
+        box(title,role(id)&&h('strong',{className:'fm-role'},role(id)),hint(note),
+          field(title+' API key',h('input',{key,type:'password',autoComplete:'off',spellCheck:false,disabled:busy,
+            placeholder:'Paste your key',value:s[key]||'',onChange:e=>{
+              status('')
+              patch({[key]:e.target.value.trim(),[catalog]:null})
+            }})),
+          id==='Azure'&&field('Azure Speech region',h('input',{list:'hr-azure-regions',disabled:busy,value:s.azureRegion??'eastus',onChange:e=>patch({azureRegion:e.target.value.trim(),azureCatalog:null})})),
+          id==='Azure'&&h('datalist',{id:'hr-azure-regions'},...AZURE_REGIONS.map(r=>h('option',{key:r,value:r}))),
+          h('button',{type:'button',className:'fm-load',disabled:busy||!s[key]?.trim(),onClick:load},action),
+          id==='ElevenLabs'&&elevenControls(),
+          id==='Gemini'&&h('a',{href:'https://aistudio.google.com/app/apikey',target:'_blank',rel:'noreferrer'},'Get a Gemini API key ↗'),
+          hint('Keys are masked and saved in local extension storage. Clear the field to remove a key. Loading the catalog checks access without changing your selected provider.'))))
+    }
+    if(view!=='connections'){
+      const manage=id=>h('button',{type:'button',className:'fm-manage',onClick:()=>openSetup(id)},summary(id)+' · '+(services[id]?'Manage key':'Open setup')+' →')
+      return panel(lastError&&hint('Last broadcast error · '+lastError),
+        split(box('01   Script writing',field('Script provider',grid(
+          h('button',{type:'button','aria-pressed':!chatgpt,onClick:()=>patch({scriptProvider:'Gemini'})},'Google Gemini'),
+          h('button',{type:'button','aria-pressed':chatgpt,onClick:()=>patch({scriptProvider:'ChatGPT'})},'ChatGPT'))),
+          chatgpt?select('Script · ChatGPT',text,chatgptChoices,update('chatgptModel')):select('Script · Google Gemini',text,google?.scripts||scripts,update('textModel')),
+          manage(chatgpt?'ChatGPT':'Gemini')),
+        box('02   Speech synthesis',select('Speech provider',voiceId,['Gemini','ElevenLabs','Local',['GoogleCloud','Google Cloud TTS'],['Azure','Azure Neural TTS']],update('provider')),
+          select('Speech model',model,speechOptions,onSpeechModelChange),manage(voiceId))),
+        hint('Change hosts under General → Presenters. Live studio calls always use Gemini.'))
+    }
+    return panel(split(
       h('div',{className:'hr-editor'},
         h('b',null,'Local TTS (Kokoro / Edge TTS)'),
         hint('Use a free local server for DJ voices & spoken IDs ($0 TTS credits). Live calls still use Gemini Live.'),
@@ -197,15 +344,13 @@ export function Studio({react:R,settings:s,save,section,names,profiles}) {
             onChange:e=>setCallbackInput(e.target.value)
           })),
           button('Complete sign-in',()=>chatgptAction('CHATGPT_COMPLETE_CALLBACK',{url:callbackInput},'Completing ChatGPT sign-in…')))),
-      field('ElevenLabs API key · optional',h('input',{type:'password',autoComplete:'off',placeholder:'Required for ElevenLabs speech',value:s.elevenKey || '',
-        onChange:e=>patch({elevenKey:e.target.value.trim(),elevenCatalog:null,elevenHost:'',elevenGuest:''})})),
-      hint('Keys are saved in local extension storage. Allow voice and model listing plus speech generation. Choose Eleven v3 for two hosts.'))
+      ))
   }
   async function preview(id) {
     const ticket=++attempt.current
     stop(); setBusy(true); status('Preparing voice sample…')
     try {
-      const result=await chrome.runtime.sendMessage({type:'TEST_VOICE',data:{voice:id}})
+      const result=await chrome.runtime.sendMessage({type:'TEST_VOICE',data:{voice:id,previewSettings:eleven?{provider:'ElevenLabs',elevenKey:s.elevenKey,elevenModel:model,elevenHost:id,language:s.language,djStyle:s.djStyle,expressionLevel:s.expressionLevel,voiceCues:s.voiceCues,previewCue:s.previewCue}:undefined}})
       if(ticket!==attempt.current)return
       if(!result.audio) throw Error(result.error || 'No audio returned.')
       const latest=config(current.current)
@@ -225,28 +370,37 @@ export function Studio({react:R,settings:s,save,section,names,profiles}) {
     const localChoices=preset.id==='edge'
       ? [...rawLocalChoices].sort((a,b)=>(b[0].toLowerCase().startsWith(langPrefix)?1:0)-(a[0].toLowerCase().startsWith(langPrefix)?1:0))
       : rawLocalChoices
-    const choices=eleven?s.elevenCatalog?.list || []:local?localChoices:Object.entries(voices).map(([id,v])=>{
+    const cloudChoices=filterCloudVoices(s.googleCloudCatalog?.voices || DEFAULT_CLOUD_VOICES,model,s.language || 'en')
+    const azureChoices=filterAzureVoices(s.azureCatalog?.voices || DEFAULT_AZURE_VOICES,model,s.language || 'en')
+    const choices=eleven?s.elevenCatalog?.list || []:local?localChoices:cloudTts?cloudChoices:azure?azureChoices:Object.entries(voices).map(([id,v])=>{
       const alias=profiles.find(p=>p.id===id)?.personaNames[s.language==='id'?'en':s.language]
       return [id,[alias,v.name,v.tone].filter(Boolean).join(' · ')]
     })
-    const main=eleven?'elevenHost':local?'localHost':'djVoice'
-    const second=eleven?'elevenGuest':local?'localGuest':'secondaryDjVoice'
-    return panel(hint((eleven?'ElevenLabs':local?'Local TTS':'Gemini')+' · '+model+' · '+choices.length+' voices. Change provider in Advanced.'),
-      !choices.length?hint('Add a key and load ElevenLabs voices in Advanced Settings.'):
+    const main=eleven?'elevenHost':local?'localHost':cloudTts?'cloudTtsHost':azure?'azureHost':'djVoice'
+    const second=eleven?'elevenGuest':local?'localGuest':cloudTts?'cloudTtsGuest':azure?'azureGuest':'secondaryDjVoice'
+    const isAzureExp=exp.mode==='azure-ssml'
+    const styleKey=isAzureExp?'azureStyles':'voiceCues'
+    const styleItems=isAzureExp?exp.available:cues
+    const previewItems=exp.allowed
+    return panel(hint((eleven?'ElevenLabs':local?'Local TTS':cloudTts?'Google Cloud TTS':azure?'Azure Neural TTS':'Gemini')+' · '+model+' · '+choices.length+' voices. Change provider in Advanced.'),
+      eleven?elevenControls():
         grid(select('Primary host',host,choices,e=>patch({[main]:e.target.value,...(guest===e.target.value?{[second]:host}:{})})),
           dual && select('Co-host',guest,choices.filter(([id])=>id!==host),update(second))),
       allowPair?check('Two hosts · alternate voices',dual,()=>patch({dualDjMode:!dual,[second]:guest && guest!==host?guest:choices.find(([id])=>id!==host)?.[0] || ''})):
         hint('Single host. Select eleven_v3 for a co-host.'),
       dual && !guest && hint('Choose a second voice before broadcasting.'),
       exp.supported?h('div',{className:'hr-editor'},
-        field('DJ expression · '+levels[exp.level],h('input',{type:'range',min:0,max:3,value:exp.level,'aria-label':'DJ expression','aria-valuetext':levels[exp.level],onChange:e=>patch({expressionLevel:+e.target.value})})),
-        hint('Off / Subtle / Natural / Animated. The script writer chooses reactions that fit each moment.'),
-        exp.level>0 && h('div',{className:'hr-topics'},...cues.map(c=>check(c[0].toUpperCase()+c.slice(1),exp.allowed.includes(c),()=>patch({voiceCues:exp.allowed.includes(c)?exp.allowed.filter(v=>v!==c):[...exp.allowed,c]})))),
-        exp.level>0 && exp.allowed.length>0 && select('Reaction for voice previews',exp.allowed.includes(s.previewCue)?s.previewCue:exp.allowed[0],exp.allowed,update('previewCue')),
-        !exp.native && hint('Preview model cue support varies. Use Gemini 3.8 TTS for native reactions.')):
-        !local && !eleven && hint('Select Gemini 3.8 TTS in Advanced for expressive reactions.'),
+        field('DJ expression · '+levels[exp.level]+(isAzureExp && exp.degree?' (intensity '+exp.degree+')':''),h('input',{type:'range',min:0,max:3,value:exp.level,'aria-label':'DJ expression','aria-valuetext':levels[exp.level],onChange:e=>patch({expressionLevel:+e.target.value})})),
+        hint(isAzureExp
+          ? 'Off / Subtle / Natural / Animated (Azure styledegree 0.8–1.75). Script writer (ChatGPT or Gemini) inserts {style:...} cues automatically converted to Azure SSML.'
+          : 'Off / Subtle / Natural / Animated. Script writer (ChatGPT or Gemini) chooses '+ (exp.native?'<cue>':'[cue]') +' reactions that fit each moment.'),
+        exp.level>0 && h('div',{className:'hr-topics'},...styleItems.map(c=>check(c[0].toUpperCase()+c.slice(1),exp.allowed.includes(c),()=>patch({[styleKey]:exp.allowed.includes(c)?exp.allowed.filter(v=>v!==c):[...exp.allowed,c]})))),
+        exp.level>0 && previewItems.length>0 && select(isAzureExp?'Emotion style for voice previews':'Reaction for voice previews',previewItems.includes(s.previewCue)?s.previewCue:previewItems[0],previewItems,update('previewCue')),
+        !isAzureExp && !exp.native && hint('Preview model cue support varies. Use Gemini 3.8 TTS for native reactions.')):
+        azure?hint('This Azure voice has no SSML emotion styles. Try en-US-JennyNeural, AriaNeural, GuyNeural, DavisNeural, or ja-JP-NanamiNeural.'):
+        !local && !eleven && !cloudTts && hint('Select Gemini 3.8 TTS or Azure Neural TTS in Advanced for expressive emotions.'),
       grid(host && button('▶ Preview host',()=>preview(host)),dual && guest && button('▶ Preview co-host',()=>preview(guest)),button('Stop preview',()=>{stop();status('')})),
-      hint(local?'Runs locally via your TTS server (no cloud TTS credits). Samples are cached locally.':'New previews use provider credits. Samples are cached locally.'))
+      hint(local?'Runs locally via your TTS server (no cloud TTS credits). Samples are cached locally.':cloudTts?'Uses Google Cloud Text-to-Speech monthly free tier (1M chars Chirp 3: HD / Neural2, 4M WaveNet). Samples are cached locally.':azure?'Uses Azure Speech F0 monthly free tier (500K chars/mo). Samples are cached locally.':'New previews use provider credits. Samples are cached locally.'))
   }
   const index=s.lengthIndex ?? 1, every=s.every || 1
   const randomEvery=!!s.randomEvery, randomLength=!!s.randomLength
@@ -278,12 +432,24 @@ export function Studio({react:R,settings:s,save,section,names,profiles}) {
       hint('Checks offline SALAMI section annotations, caption timing and researched sections. Highlight protection applies after the welcome. Short drop-ins can also use a repeated refrain, away from its opening and ending. One extra text model search per selected song may cost credits. Uncertain or crowded passages are skipped. Timing is approximate.'),
       hint('Frequency applies once per song. Selected songs can get up to two drop-ins from 3 minutes and three from 5 minutes. A longer comment can use two slots with at least 25 seconds of music between parts. Only new comments require another generation.'),
       hint('Drop-ins cover the current song. Random length picks a duration that fits. Fixed lengths are skipped if there is too little time before the next transition.'),
-      !hasSongTopic && hint('Enable at least one song-related topic below for more drop-ins after the welcome.')),
+      !hasSongTopic && hint('Enable a song-related topic in Topics & news for more drop-ins after the welcome.')),
     grid(...Object.entries(names).map(([key,name])=>h('button',{key,type:'button','aria-pressed':name===s.djStyle,onClick:()=>patch({djStyle:name})},name,h('small',null,styles[key])))),
     s.djStyle===names.CUSTOM && field('Custom personality',h('textarea',{rows:2,value:s.customStylePrompt || '',onChange:update('customStylePrompt')})),
     h('b',null,'Commentary topics'),
-    hint('Choose what the DJ can discuss. Set the timing for each choice below. Weather and news require Google Search results.'),
+    hint('Choose what the DJ can discuss. Selected topics share the available DJ breaks. Weather and news use web search.'),
     h(TopicPicker,{R,s,patch}),
     h(Timing,{R,s,patch}),
     field('Custom instructions · all characters',h('textarea',{rows:3,value:s.instructions || '',onChange:update('instructions'),placeholder:'For example, call the station Horizon FM and avoid spoilers.'})))
+}
+
+function VoiceId({R,label,other,apply}){
+  const h=R.createElement
+  const [draft,set]=R.useState('')
+  const value=draft.trim()
+  const invalid=value===other?'Choose different voices for each host.':
+    !/^[a-z0-9_-]{3,64}$/i.test(value)||/^sk_/i.test(value)?'Paste only the Voice ID, without a link or API key.':''
+  return h('div',{className:'hr-editor'},
+    h('label',{className:'hr-field'},label+' Voice ID',h('input',{value:draft,placeholder:'Paste Voice ID',spellCheck:false,onChange:e=>set(e.target.value)})),
+    value&&invalid&&h('small',{role:'alert'},invalid),
+    h('button',{type:'button',disabled:!!invalid,onClick:()=>{apply(value);set('')}},'Use '+label.toLowerCase()+' ID'))
 }

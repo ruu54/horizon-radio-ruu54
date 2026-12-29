@@ -10,17 +10,19 @@ export function fade(param, now, target, seconds) {
   }
 }
 
+export const activeSpeechNodes=new Set()
 const voiceGains=new WeakMap()
 function voiceEnvelope(audio,ctx) {
   if(!ctx || ctx.state!=='running')return ()=>{}
-  let gain=voiceGains.get(audio)
-  if(!gain) {
-    const node=ctx.createGain()
+  let node=voiceGains.get(audio)
+  if(!node) {
+    node=ctx.createGain()
     node.connect(ctx.destination)
     ctx.createMediaElementSource(audio).connect(node)
-    gain=node.gain
-    voiceGains.set(audio,gain)
+    voiceGains.set(audio,node)
   }
+  activeSpeechNodes.add(node)
+  const gain=node.gain
   const start=()=>{
     const now=ctx.currentTime
     gain.cancelScheduledValues(now)
@@ -38,6 +40,7 @@ function voiceEnvelope(audio,ctx) {
   audio.addEventListener('playing',start,{once:true})
   audio.addEventListener('timeupdate',end)
   return ()=>{
+    activeSpeechNodes.delete(node)
     audio.removeEventListener('playing',start)
     audio.removeEventListener('timeupdate',end)
   }

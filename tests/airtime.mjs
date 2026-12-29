@@ -72,3 +72,27 @@ assert.ok(Math.abs(clock.remaining()-1200)<1)
 clock.configure({enabled:true,airMinutes:30,airTimerRevision:1})
 assert.ok(Math.abs(clock.remaining()-1800)<1)
 console.log('Airtime checks passed')
+for(const ending of ['ended','gapless','repeat']){
+  log.length=0
+  store.clear()
+  let position=90,id='song'
+  const show=airClock({...actions,trackInfo:()=>({id,position,duration:100,speed:1})})
+  show.configure({enabled:true,finishSong:true,airMinutes:1})
+  show.tick(true,zero)
+  show.tick(true,zero+20000)
+  await Promise.resolve()
+  assert.equal(show.tick(true,zero+60000),false)
+  assert.equal(readSession().lastSong,'song')
+  assert.ok(!log.includes('bye')&&!log.includes('fade'))
+  show.tick(false,zero+62000)
+  assert.equal(readSession().lastSong,'song')
+  position=98
+  show.tick(true,zero+68000)
+  assert.equal(log.at(-1),'fade')
+  if(ending==='gapless')id='new song'
+  position=0
+  show.tick(ending!=='ended',zero+70000,ending==='ended')
+  assert.equal(readSession(),null)
+  assert.equal(log.at(-1),'bye')
+}
+console.log('Last song, gapless switch and repeat passed')

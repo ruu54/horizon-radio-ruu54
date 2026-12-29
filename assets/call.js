@@ -46,7 +46,6 @@ export class StudioCall {
   }
   async start(){
     const {caller,settings:s,current,next}=this
-    this.remote=caller.inputSource || caller.remoteSource
     this.panel.show('Connecting to Gemini','Music continues until the DJ is ready. Mic off.')
     this.timer('startup',16000,()=>this.stop('No DJ greeting received. Check your Gemini Live access and try again.'))
     try {
@@ -191,7 +190,6 @@ export class StudioCall {
       if(!this.invited){
         this.invited=true
         this.timer('greeting')
-        if(this.remote){this.answer();return}
         this.panel.show('Your turn','Mic off. Answer to share your voice with Gemini.','Answer',()=>this.answer())
         this.timer('answer',20000,()=>this.stop('No answer. Microphone stayed off.'))
       }else if(this.connected)this.listening()
@@ -202,7 +200,7 @@ export class StudioCall {
     if(this.connected)this.controls('DJ speaking')
   }
   controls(title){
-    this.panel.show(title,this.muted?'Muted':this.remote?'Remote caller connected':'Mic on · Audio sent to Gemini',
+    this.panel.show(title,this.muted?'Muted':'Mic on · Audio sent to Gemini',
       this.muted?'Unmute':'Mute',()=>{
         this.muted=!this.muted
         for(const track of this.input.stream?.getTracks()||[])track.enabled=!this.muted
@@ -216,9 +214,9 @@ export class StudioCall {
   async answer(){
     if(!this.active || !this.invited || this.input)return
     this.timer('answer')
-    this.panel.show('Connecting your voice',this.remote?'Waiting for guest audio…':'Waiting for microphone permission…')
+    this.panel.show('Connecting your voice','Waiting for microphone permission…')
     this.timer('permission',15000,()=>this.stop('Microphone connection timed out.'))
-    const input=this.input=this.remote || this.microphone()
+    const input=this.input=this.microphone()
     try {
       await input.initialize(this.ctx)
       if(!this.active){input.disconnect();return}
@@ -229,7 +227,6 @@ export class StudioCall {
         if(!this.active || this.muted)return
         try{this.session.sendRealtimeInput({audio})}catch{this.stop('Could not transmit audio.')}
       })
-      this.remote?.sendGoLive()
       this.connected=true
       console.log('[LiveCall] mic connected')
       this.listening()

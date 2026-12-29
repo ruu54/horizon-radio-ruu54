@@ -4,7 +4,10 @@ import {config,plan,midSlots,nextMidSlot,planMidSong,recordBreak,songTopics,play
 import {normalizeSms,smsPromptLines} from '../assets/sms.js'
 import {parseYtmSearch,suggestionsToSongs,isPlayNextLabel,rankSearchCandidates} from '../assets/search.js'
 import {buildAuthorizeUrl,parseCallbackUrl,parseResponsesSseText,cleanSpokenScript} from '../assets/chatgpt.js'
-import {normalizeLocalBaseUrl,parseLocalVoices,stitchWavBuffers,stitchMp3Buffers,detectAudioMime,parseWav,ensureLocalServer,inferLocalEngine} from '../assets/local-tts.js'
+import {normalizeLocalBaseUrl,parseLocalVoices,stitchWavBuffers,stitchMp3Buffers,detectAudioMime,parseWav,ensureLocalServer,inferLocalEngine,bytesToBase64} from '../assets/local-tts.js'
+import {cloudVoiceTier,cloudLanguageCode,parseCloudVoices,filterCloudVoices} from '../assets/cloud-tts.js'
+import {parseAzureVoices,filterAzureVoices,buildAzureSsml,parseStyleSegments} from '../assets/azure-tts.js'
+import {direction} from '../assets/expression.js'
 let settings={}
 const cache={}
 globalThis.chrome={runtime:{id:'test'},tabs:{sendMessage:async()=>{}},storage:{local:{
@@ -85,13 +88,13 @@ for(let every=1;every<=8;every++){
   assert.equal(planMidSong(msDefault3,{midSongRandom:false,elements:['MEANING']},1000).segment,'SILENCE')
   assert.equal(planMidSong(msDefault3,{midSongRandom:false,elements:['MEANING']},1000).segment,'MID_SONG')
 
-  // Prefers off-cooldown song topics, then falls back to least-recently-aired so it never starves.
+  // Each drop draws independently, including repeats.
   const msPrefer={}
-  const preferSettings={midSongRandom:false,midSongEvery:1,elements:['MEANING','TRIVIA'],topicMinutes:{MEANING:20,TRIVIA:20}}
+  const preferSettings={midSongRandom:false,midSongEvery:1,elements:['MEANING','TRIVIA'],topicWeights:{MEANING:1,TRIVIA:1}}
   recordBreak(msPrefer,{topic:'MEANING'},60000)
-  assert.equal(planMidSong(msPrefer,preferSettings,120000).topic,'TRIVIA')
+  assert.equal(planMidSong(msPrefer,preferSettings,120000,()=>.75).topic,'TRIVIA')
   recordBreak(msPrefer,{topic:'TRIVIA'},180000)
-  const fallbackHit=planMidSong(msPrefer,preferSettings,240000)
+  const fallbackHit=planMidSong(msPrefer,preferSettings,240000,()=>0)
   assert.equal(fallbackHit.segment,'MID_SONG')
   assert.equal(fallbackHit.topic,'MEANING')
   assert.equal(msPrefer.midSongCount,0)
@@ -186,7 +189,7 @@ assert.equal(next({elements:['WEATHER']}).topic,undefined)
 assert.equal(next({elements:['WEATHER'],city:'Tokyo'}).segment,'WEATHER')
 assert.equal(next({elements:['NEWS']}).segment,'NEWS')
 state.lastNewsTime=Date.now()
-assert.equal(next({elements:['NEWS']}).topic,undefined)
+assert.equal(next({elements:['NEWS']}).topic,'NEWS')
 const track={paused:false,duration:100,currentTime:99,pause(){this.paused=true},async play(){this.paused=false}}
 const audio={async play(){assert(track.paused);this.onended()}}
 await playBreak(track,audio,'url',1,async()=>{},()=>true,{wait:async()=>{}})
@@ -398,6 +401,20 @@ assert.match(requests.at(-1).url,/text-to-speech\/aa/)
 assert.equal((await sample()).fromCache,true)
 settings.elevenModel='eleven_multilingual_v2'
 assert.equal((await sample()).fromCache,undefined)
+{
+  const original=globalThis.fetch
+  try{
+    globalThis.fetch=async url=>{
+      assert(url.endsWith('/v1/voices/demo123'))
+      return new Response(JSON.stringify({voice_id:'demo123',name:'Demo'}))
+    }
+    assert.deepEqual(await dispatch({type:'RADIO_CATALOG',data:{eleven:true,checkVoice:'demo123'}}),{name:'Demo'})
+    globalThis.fetch=async()=>new Response(JSON.stringify({detail:{status:'voice_not_found',message:'Unavailable sk_private'}}),{status:400})
+    const error=(await dispatch({type:'TEST_VOICE',data:{voice:'demo123'}})).error
+    assert.match(error,/HTTP 400.*voice_not_found.*Voice ID/)
+    assert(!error.includes('sk_private'))
+  }finally{globalThis.fetch=original}
+}
 const music=()=>({tagName:'VIDEO',isConnected:true,duration:200,currentTime:190,paused:false,
   pause(){this.paused=true},async play(){this.paused=false}})
 let video=music()
@@ -914,6 +931,203 @@ for(const ended of [true,false]){
     globalThis.fetch=prevFetch
     if(prevNative)chrome.runtime.sendNativeMessage=prevNative
     else delete chrome.runtime.sendNativeMessage
+  }
+}
+{
+  // Google Cloud TTS helpers, catalog loading, single-host MP3, and Dual DJ WAV stitching.
+  assert.equal(cloudVoiceTier('en-US-Chirp3-HD-Kore'),'Chirp3-HD')
+  assert.equal(cloudVoiceTier('en-US-Neural2-F'),'Neural2')
+  assert.equal(cloudVoiceTier('id-ID-Wavenet-A'),'Wavenet')
+  assert.equal(cloudVoiceTier('id-ID-Standard-B'),'Standard')
+  assert.equal(cloudVoiceTier('en-US-Studio-O'),'')
+  assert.equal(cloudLanguageCode('id-ID-Chirp3-HD-Kore'),'id-ID')
+  assert.equal(cloudLanguageCode('ja-JP-Chirp3-HD-Puck'),'ja-JP')
+  assert.equal(cloudLanguageCode('unknown','cs'),'cs-CZ')
+
+  const parsedCloud=parseCloudVoices({voices:[
+    {name:'en-US-Chirp3-HD-Kore',languageCodes:['en-US'],ssmlGender:'FEMALE'},
+    {name:'id-ID-Chirp3-HD-Kore',languageCodes:['id-ID'],ssmlGender:'FEMALE'},
+    {name:'en-US-Studio-O',languageCodes:['en-US'],ssmlGender:'FEMALE'},
+    {name:'en-US-Wavenet-D',languageCodes:['en-US'],ssmlGender:'MALE'}
+  ]})
+  assert.equal(parsedCloud.length,3)
+  assert.deepEqual(filterCloudVoices(parsedCloud,'Chirp3-HD','id').map(v=>v[0]),['id-ID-Chirp3-HD-Kore','en-US-Chirp3-HD-Kore'])
+
+  const makeWav=(samples)=>{
+    const pcmBytes=samples.length*2, out=new Uint8Array(44+pcmBytes), v=new DataView(out.buffer)
+    for(const [off,tag] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])for(let i=0;i<4;i++)out[off+i]=tag.charCodeAt(i)
+    v.setUint32(4,36+pcmBytes,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true)
+    v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true)
+    v.setUint32(40,pcmBytes,true)
+    for(let i=0;i<samples.length;i++)v.setInt16(44+i*2,samples[i],true)
+    return out
+  }
+  const cw1=bytesToBase64(makeWav([100,200])), cw2=bytesToBase64(makeWav([300,400,500]))
+  const prevFetch=globalThis.fetch, prevSettings={...settings}
+  const seen=[]
+  globalThis.fetch=async (url,opts)=>{
+    if(url==='https://texttospeech.googleapis.com/v1/voices'){
+      assert.equal(opts.headers['X-Goog-Api-Key'],'CLOUD_TEST_KEY')
+      return Response.json({voices:[
+        {name:'en-US-Chirp3-HD-Kore',languageCodes:['en-US'],ssmlGender:'FEMALE'},
+        {name:'en-US-Chirp3-HD-Puck',languageCodes:['en-US'],ssmlGender:'MALE'},
+        {name:'id-ID-Chirp3-HD-Kore',languageCodes:['id-ID'],ssmlGender:'FEMALE'},
+        {name:'en-US-Studio-O',languageCodes:['en-US'],ssmlGender:'FEMALE'}
+      ]})
+    }
+    if(url==='https://texttospeech.googleapis.com/v1/text:synthesize'){
+      assert.equal(opts.headers['X-Goog-Api-Key'],'CLOUD_TEST_KEY')
+      const body=JSON.parse(opts.body)
+      seen.push(body)
+      if(body.audioConfig.audioEncoding==='MP3')return Response.json({audioContent:'SUQz'})
+      return Response.json({audioContent:body.voice.name==='en-US-Chirp3-HD-Kore'?cw1:cw2})
+    }
+    if(url==='https://api.openai.com/v1/responses'){
+      const sse='data: {"type":"response.output_text.delta","delta":"Halo, ini dari Google Cloud TTS!"}\n\ndata: {"type":"response.completed","response":{"output":[]}}\n\n'
+      return new Response(sse,{headers:{'Content-Type':'text/event-stream'}})
+    }
+    if(url.includes('generativelanguage.googleapis.com'))return Response.json({candidates:[{content:{parts:[{text:'Host: Hey!\nGuest: Welcome back!'}]}}]})
+    throw new Error('Unexpected URL in Cloud TTS test: '+url)
+  }
+  try {
+    settings={apiKey:'G',googleCloudTtsKey:'CLOUD_TEST_KEY',provider:'GoogleCloud',cloudTtsModel:'Chirp3-HD',cloudTtsHost:'en-US-Chirp3-HD-Kore',cloudTtsGuest:'en-US-Chirp3-HD-Puck',dualDjMode:true,language:'en',lengthIndex:0}
+    const cat=await dispatch({type:'RADIO_CATALOG',data:{provider:'GoogleCloud'}})
+    assert.deepEqual(cat.models,['Chirp3-HD'])
+    assert.equal(cat.voices.length,3)
+
+    const dualRes=await dispatch({type:'GENERATE_INTRO',data:{currentSong:{title:'A',artist:'A'},nextSong:{title:'B',artist:'B'},plan:{lengthIndex:0}}},{tab:{id:1}})
+    assert.equal(dualRes.mime,'audio/wav')
+    assert.deepEqual(seen.map(b=>b.voice.name),['en-US-Chirp3-HD-Kore','en-US-Chirp3-HD-Puck'])
+    assert.equal(seen[0].audioConfig.audioEncoding,'LINEAR16')
+    assert.equal(parseWav(Uint8Array.from(atob(dualRes.audio),c=>c.charCodeAt(0))).pcm.byteLength,(2+Math.round(24000*220/1000)+3)*2)
+    assert.doesNotMatch(dualRes.prompt,/Presenter name:/i)
+
+    seen.length=0
+    cache.radioChatgptAuth={accessToken:'valid-token',refreshToken:'r1',clientId:'oaiapp_1',expiresAt:Date.now()+3600000}
+    settings={scriptProvider:'ChatGPT',chatgptModel:'gpt-5-mini',googleCloudTtsKey:'CLOUD_TEST_KEY',provider:'GoogleCloud',cloudTtsModel:'Chirp3-HD',cloudTtsHost:'id-ID-Chirp3-HD-Kore',dualDjMode:false,language:'id',lengthIndex:0}
+    const singleRes=await dispatch({type:'GENERATE_INTRO',data:{currentSong:{title:'A',artist:'A'},nextSong:{title:'B',artist:'B'},plan:{lengthIndex:0}}},{tab:{id:1}})
+    assert.equal(singleRes.mime,'audio/mpeg')
+    assert.equal(singleRes.audio,'SUQz')
+    assert.equal(seen[0].voice.languageCode,'id-ID')
+    assert.equal(seen[0].voice.name,'id-ID-Chirp3-HD-Kore')
+    assert.equal(seen[0].audioConfig.audioEncoding,'MP3')
+  } finally {
+    globalThis.fetch=prevFetch
+    settings=prevSettings
+  }
+}
+{
+  // Model-aware emotion rewiring + Azure Neural TTS SSML synthesis + ChatGPT script writer integration.
+  const gem38Exp=expression({provider:'Gemini',ttsModel:'gemini-3.8-flash-tts',expressionLevel:2})
+  assert.equal(gem38Exp.mode,'gemini-native')
+  assert.match(direction(gem38Exp),/<laugh>/)
+  assert.equal(cleanScript('{style:excited} Hey <whisper> secret',gem38Exp),'Hey <whispers> secret')
+
+  const gem31Exp=expression({provider:'Gemini',ttsModel:'gemini-3.1-flash-tts-preview',expressionLevel:2})
+  assert.equal(gem31Exp.mode,'gemini-bracket')
+  assert.match(direction(gem31Exp),/\[laugh\]/)
+  assert.equal(cleanScript('<laugh> Funny {style:cheerful} one!',gem31Exp),'[laugh] Funny one!')
+
+  const azureExp=expression({provider:'Azure',azureHost:'en-US-JennyNeural',expressionLevel:2})
+  assert.equal(azureExp.mode,'azure-ssml')
+  assert.equal(azureExp.degree,1.25)
+  assert.match(direction(azureExp),/\{style:excited\}/)
+  assert.match(direction(azureExp),/Do NOT write <laugh>/i)
+  assert.equal(
+    cleanScript('<laugh> {style:excited} Welcome back! {style:bogus} Great song! [sigh]',azureExp),
+    '{style:excited} Welcome back! Great song!'
+  )
+
+  const azureNoStyle=expression({provider:'Azure',azureHost:'id-ID-GadisNeural',expressionLevel:3})
+  assert.equal(azureNoStyle.mode,'none')
+  assert.equal(azureNoStyle.supported,false)
+  assert.equal(direction(azureNoStyle),'')
+
+  const cloudNoStyle=expression({provider:'GoogleCloud',cloudTtsModel:'Chirp3-HD',expressionLevel:3})
+  assert.equal(cloudNoStyle.mode,'none')
+  assert.equal(direction(cloudNoStyle),'')
+
+  // Azure voice parsing & filtering.
+  const parsedAz=parseAzureVoices([
+    {ShortName:'id-ID-GadisNeural',DisplayName:'Gadis',Locale:'id-ID',Gender:'Female'},
+    {ShortName:'en-US-JennyNeural',DisplayName:'Jenny',Locale:'en-US',Gender:'Female',StyleList:['cheerful','excited']},
+    {ShortName:'en-US-AriaNeural',DisplayName:'Aria',Locale:'en-US',Gender:'Female',StyleList:['excited']}
+  ])
+  assert.equal(parsedAz.length,3)
+  assert.equal(filterAzureVoices(parsedAz,'neural','en')[0][0],'en-US-AriaNeural')
+  assert.equal(filterAzureVoices(parsedAz,'neural','id')[0][0],'id-ID-GadisNeural')
+
+  // Style segment parser strips unknown styles without leaving raw braces.
+  assert.deepEqual(
+    parseStyleSegments('{style:excited} Hello! {style:nope} Plain.',['excited']),
+    [{style:'excited',text:'Hello!'},{style:'',text:'Plain.'}]
+  )
+
+  // SSML builder escapes XML and validates styles per speaker.
+  const singleSsml=buildAzureSsml({
+    turns:[{speaker:'Host',text:'{style:excited} Rock & Roll <Live>!'}],
+    host:'en-US-JennyNeural',
+    styleDegree:1.75
+  })
+  assert.match(singleSsml,/<mstts:express-as style="excited" styledegree="1\.75">Rock &amp; Roll &lt;Live&gt;!<\/mstts:express-as>/)
+
+  const dualSsml=buildAzureSsml({
+    turns:[
+      {speaker:'Host',text:'{style:excited} First turn!'},
+      {speaker:'Guest',text:'{style:excited} Second turn!'}
+    ],
+    host:'en-US-JennyNeural',
+    guest:'id-ID-GadisNeural',
+    styleDegree:1.25
+  })
+  assert.match(dualSsml,/<voice name="en-US-JennyNeural"><mstts:express-as style="excited" styledegree="1\.25">First turn!<\/mstts:express-as><\/voice>/)
+  assert.match(dualSsml,/<voice name="id-ID-GadisNeural"><break time="220ms"\/> Second turn!<\/voice>/)
+
+  // End-to-end ChatGPT script writer -> Azure Neural TTS dispatch.
+  const prevFetch=globalThis.fetch, prevSettings={...settings}
+  let seenPrompt='', seenSsml=''
+  globalThis.fetch=async (url,opts)=>{
+    if(url==='https://southeastasia.tts.speech.microsoft.com/cognitiveservices/voices/list'){
+      assert.equal(opts.headers['Ocp-Apim-Subscription-Key'],'AZURE_TEST_KEY')
+      return Response.json([
+        {ShortName:'en-US-JennyNeural',DisplayName:'Jenny',Locale:'en-US',Gender:'Female',StyleList:['cheerful','excited']},
+        {ShortName:'en-US-GuyNeural',DisplayName:'Guy',Locale:'en-US',Gender:'Male',StyleList:['cheerful','excited']}
+      ])
+    }
+    if(url==='https://api.openai.com/v1/responses'){
+      seenPrompt=JSON.parse(opts.body).input[0].content
+      const sse='data: {"type":"response.output_text.delta","delta":"Host: {style:excited} Welcome back!\\nGuest: {style:cheerful} Great track ahead!"}\n\ndata: {"type":"response.completed","response":{"output":[]}}\n\n'
+      return new Response(sse,{headers:{'Content-Type':'text/event-stream'}})
+    }
+    if(url==='https://southeastasia.tts.speech.microsoft.com/cognitiveservices/v1'){
+      assert.equal(opts.headers['Ocp-Apim-Subscription-Key'],'AZURE_TEST_KEY')
+      assert.equal(opts.headers['Content-Type'],'application/ssml+xml')
+      seenSsml=opts.body
+      return new Response(new Uint8Array([0xff,0xfb,0x90,0x00]),{headers:{'Content-Type':'audio/mpeg'}})
+    }
+    throw new Error('Unexpected URL in Azure test: '+url)
+  }
+  try {
+    cache.radioChatgptAuth={accessToken:'valid-token',refreshToken:'r1',clientId:'oaiapp_1',expiresAt:Date.now()+3600000}
+    settings={
+      scriptProvider:'ChatGPT',chatgptModel:'gpt-5-mini',
+      provider:'Azure',azureKey:'AZURE_TEST_KEY',azureRegion:'southeastasia',
+      azureHost:'en-US-JennyNeural',azureGuest:'en-US-GuyNeural',
+      dualDjMode:true,expressionLevel:2,language:'en',lengthIndex:0
+    }
+    const azCat=await dispatch({type:'RADIO_CATALOG',data:{provider:'Azure',apiKey:'AZURE_TEST_KEY',region:'southeastasia'}})
+    assert.deepEqual(azCat.models,['neural'])
+    assert.equal(azCat.voices.length,2)
+
+    const azIntro=await dispatch({type:'GENERATE_INTRO',data:{currentSong:{title:'A',artist:'A'},nextSong:{title:'B',artist:'B'},plan:{lengthIndex:0}}},{tab:{id:1}})
+    assert.equal(azIntro.mime,'audio/mpeg')
+    assert.match(seenPrompt,/\{style:excited\}/)
+    assert.doesNotMatch(seenPrompt,/Use these exact English tokens even in translation: <chuckle>/)
+    assert.match(seenSsml,/<voice name="en-US-JennyNeural"><mstts:express-as style="excited" styledegree="1\.25">Welcome back!<\/mstts:express-as><\/voice>/)
+    assert.match(seenSsml,/<voice name="en-US-GuyNeural"><break time="220ms"\/> <mstts:express-as style="cheerful" styledegree="1\.25">Great track ahead!<\/mstts:express-as><\/voice>/)
+  } finally {
+    globalThis.fetch=prevFetch
+    settings=prevSettings
   }
 }
 console.log('Radio checks passed')
