@@ -39,7 +39,7 @@ export function RadioDesk({R,close,autoSave,toggleAuto,settings,save,saved,gener
     h('svg',{viewBox:'0 0 46 46',width:42,height:42,fill:'none','aria-hidden':true},
       h('circle',{cx:23,cy:23,r:23,fill:'#fe7645'}),
       ...[9,18,28,14,22,10].map((v,i)=>h('path',{key:i,d:'M'+(10+5*i)+' '+(23-v/2)+'v'+v,stroke:'#172c29',strokeWidth:3,strokeLinecap:'round'}))),
-    h('span',null,'Radio',h('em',null,'Studio')))
+    h('span',null,'Radio ',h('em',null,'Studio')))
   return h('dialog',{ref:modal,className:'fm-desk'+(calls?' fm-contact':''),'aria-label':calls?'Contact the DJ':'Radio studio settings',
     onCancel:e=>{e.preventDefault();close()},onClick:e=>{if(e.target===modal.current)close()},
     onKeyDown:e=>e.stopPropagation()},

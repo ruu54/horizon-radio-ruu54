@@ -253,7 +253,7 @@ ${p}`)}return a}),Te=lc(xo);/**
     - Sometimes bridge songs with a fun fact about the artist (release year, genre, hometown, chart performance)
     - Other times, just vibe-check the time of day ("cruising through your Wednesday afternoon")
     - Occasionally create contrast between songs ("from high-energy to smooth vibes")
-    - You might mention that this is Horizon Radio, but only when it feels natural (not every time)
+    - You might mention that this is Radio Studio, but only when it feels natural (not every time)
     - Once in a while, reference the current time naturally ("it's just past 3 o'clock", "coming up on 7:30") - but not every transition
 
     Stay concise - real DJs know when to talk and when to let the music play. Use natural hesitations like [uhm] or [short pause] if you need a beat. Keep it human.
@@ -347,9 +347,9 @@ VOICE PERFORMANCE:
 ${N}`:""}
     ${v}
     
-    IDENTITY: Your name is ${t}. You are the host of Horizon Radio.
+    IDENTITY: Your name is ${t}. You are the host of Radio Studio.
     
-    You are ON THE AIR on Horizon Radio. ${e} just called in.
+    You are ON THE AIR on Radio Studio. ${e} just called in.
     Previous song: "${n}" by "${o}" | Next: "${s}" by "${l}"
     ${u?`NOTE: ${e} is a REPEAT CALLER. Welcome them back to the show!`:""}
     ${I}
@@ -367,7 +367,7 @@ ${N}`:""}
     PREVIOUS CALLERS THIS SHIFT:
     ${h}
   `},yd=(t,e,n,o,s,l,a,u,d,c,f,p,m=!1,h,g,T)=>{const y=l?jc:od;return m&&h&&g?`[SYSTEM SETTINGS]
-Station: Horizon Radio
+Station: Radio Studio
 Time: ${f} (${p})
 Host 1: ${t} (${e})
 Host 2: ${h} (${g})
@@ -390,7 +390,7 @@ ${u}
 4. ${y}
 5. ${c}
 6. ${d}`:T!=null&&T.requestedBy?`[SYSTEM SETTINGS]
-Station: Horizon Radio
+Station: Radio Studio
 Time: ${f} (${p})
 DJ: ${t} (${e})
 
@@ -409,7 +409,7 @@ ${s}
 4. ${y}
 5. ${c}
 6. ${d}`:`[SYSTEM SETTINGS]
-Station: Horizon Radio
+Station: Radio Studio
 Time: ${f} (${p})
 DJ: ${t} (${e})
 

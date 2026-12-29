@@ -194,9 +194,9 @@ export function Studio({react:R,settings:s,save,section,names,profiles,view,open
     const cmd='local-tts\\install-autostart.bat '+extId
     try {
       await navigator.clipboard.writeText(cmd)
-      status('Copied: '+cmd+' — run it once in Horizon Radio folder, then reload the extension.')
+      status('Copied: '+cmd+' — run it once in the extension folder, then reload the extension.')
     } catch {
-      status('Run once in Horizon Radio folder: '+cmd)
+      status('Run once in the extension folder: '+cmd)
     }
   }
   async function refreshCloudTts() {
@@ -439,7 +439,7 @@ export function Studio({react:R,settings:s,save,section,names,profiles,view,open
     hint('Choose what the DJ can discuss. Selected topics share the available DJ breaks. Weather and news use web search.'),
     h(TopicPicker,{R,s,patch}),
     h(Timing,{R,s,patch}),
-    field('Custom instructions · all characters',h('textarea',{rows:3,value:s.instructions || '',onChange:update('instructions'),placeholder:'For example, call the station Horizon FM and avoid spoilers.'})))
+    field('Custom instructions · all characters',h('textarea',{rows:3,value:s.instructions || '',onChange:update('instructions'),placeholder:'For example, call the station Midnight FM and avoid spoilers.'})))
 }
 
 function VoiceId({R,label,other,apply}){

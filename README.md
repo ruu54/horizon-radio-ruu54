@@ -1,6 +1,6 @@
-# Horizon Radio (ruu54)
+# Radio Studio
 
-Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** (`ruu54` build, v1.2.0). Zero build step — load directly in Chrome-based desktop browsers and Microsoft Edge Canary on Android.
+Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** (`ruu54` build, v1.2.1). Zero build step — load directly in Chrome-based desktop browsers and Microsoft Edge Canary on Android.
 
 ## Custom Features in This Build
 
@@ -21,33 +21,33 @@ Custom **AI Radio DJ & Voice-Overs** Chrome MV3 extension for **YouTube Music** 
 2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
 3. Turn on **Developer mode** (top-right).
 4. Click **Load unpacked** and select the extracted folder (the one containing `manifest.json`).
-5. Open `https://music.youtube.com`, click the Horizon Radio settings button on the player bar, and configure your API key (Gemini) or **Sign in with ChatGPT** + Speech provider.
+5. Open `https://music.youtube.com`, click the Radio Studio settings button on the player bar, and configure your API key (Gemini) or **Sign in with ChatGPT** + Speech provider.
 
 ---
 
 ## Install on Phone (Android)
 
-**Android target — Microsoft Edge Canary.** Version 1.2.0 was checked in mobile browser emulation. This is the only Android browser recommended for this build, including the ChatGPT sign-in flow. Other Android browsers may lack working passkey sign-in or extension sideloading support.
+**Android target — Microsoft Edge Canary.** Version 1.2.1 was checked in mobile browser emulation. This is the only Android browser recommended for this build, including the ChatGPT sign-in flow. Other Android browsers may lack working passkey sign-in or extension sideloading support.
 
-### Install Horizon Radio on Edge Canary
+### Install Radio Studio on Edge Canary
 
 1. Install [Microsoft Edge Canary](https://play.google.com/store/apps/details?id=com.microsoft.emmx.canary) from Google Play.
-2. Download the signed **`horizon-radio-ruu54-v1.2.0-edge.crx`** from [the v1.2.0 release](https://github.com/ruu54/horizon-radio-ruu54/releases/tag/v1.2.0-ruu54).
+2. Download the signed **`radio-studio-v1.2.1-edge.crx`** from [the v1.2.1 release](https://github.com/ruu54/horizon-radio-ruu54/releases/tag/v1.2.1-ruu54).
 3. In Edge Canary, open **Settings → About Microsoft Edge** and tap the version/build number repeatedly (about five times) to unlock **Developer options**. Return to the main Settings list; Developer options may not appear in search.
 4. Open **Developer options → Extension install by crx**, then select the downloaded `.crx` file.
 5. Open [YouTube Music](https://music.youtube.com/) in Edge Canary. Leave desktop site mode off; the floating Radio pill provides Settings and Call/SMS.
-6. Configure your script and speech providers in Horizon Radio's settings. Use your normal sign-in method; do not disable account security to log in.
+6. Configure your script and speech providers in Radio Studio's settings. Use your normal sign-in method; do not disable account security to log in.
 
 ### Important Mobile Tips
 
 - **Desktop site is no longer required.** Use native mobile mode and the floating Radio controls.
 - **API providers on phone:** Use Gemini or Sign in with ChatGPT (scripts), plus Gemini, ElevenLabs, Azure Speech or Google Cloud TTS for speech. Local TTS requires a reachable server; the phone's `127.0.0.1` is not your desktop.
 - **Background playback:** If Android suspends the browser, allow background activity for Edge Canary in Android settings.
-- **Updating later:** The v1.2.0 CRX uses a new signing key. Disable earlier installations to avoid two DJs running at once. Keep your existing settings available until you have configured the new installation.
+- **Updating later:** Radio Studio v1.2.1 uses the same Android signing key as Horizon Radio v1.2.0. Install over v1.2.0 to keep your settings.
 - Edge Canary is a pre-release browser; its settings and extension support may change in future builds.
 
 ### iPhone / iOS Note
-iOS Safari and iOS Chrome do not support sideloading unpacked Chrome MV3 extensions directly. On iPhone, use a desktop browser or Android device to run Horizon Radio.
+iOS Safari and iOS Chrome do not support sideloading unpacked Chrome MV3 extensions directly. On iPhone, use a desktop browser or Android device to run Radio Studio.
 
 ---
 

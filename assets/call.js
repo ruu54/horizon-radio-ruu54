@@ -67,7 +67,7 @@ export class StudioCall {
         caller.song?.artist||next.artist,caller.message,history.length!==horisCallHistory.length,
         s.dualDjMode,guest?.personaNames[s.language]||guest?.personaNames.en,s.djStyle,s.customStylePrompt,
         s.language,horisCallHistory.map(x=>x.name).join(', '),profile)
-        .replaceAll('Horizon Radio',()=>s.stationName?.trim()||'this station')
+        .replaceAll('Radio Studio',()=>s.stationName?.trim()||'this station')
       const client=this.client || new Client({apiKey:s.apiKey,httpOptions:{apiVersion:'v1beta'}})
       console.log('[LiveCall] connecting',{model:models.LIVE.PRO,voice:voices[s.djVoice]?.name||'Kore',language:s.language})
       const session=await client.live.connect({

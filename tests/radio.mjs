@@ -719,7 +719,7 @@ for(const ended of [true,false]){
   }))
   assert.equal(firstUrl.origin+firstUrl.pathname,'https://auth.openai.com/api/accounts/authorize')
   assert.equal(firstUrl.searchParams.get('client_id'),'dynamic_agent_client')
-  assert.equal(firstUrl.searchParams.get('agent_name_hint'),'Horizon Radio')
+  assert.equal(firstUrl.searchParams.get('agent_name_hint'),'Radio Studio')
   assert.equal(firstUrl.searchParams.get('ext_agent_host_id'),'urn:uuid:host-1')
   assert.equal(firstUrl.searchParams.get('code_challenge_method'),'S256')
   assert.match(firstUrl.searchParams.get('scope'),/chatgpt\.tokens\.use\.direct/)

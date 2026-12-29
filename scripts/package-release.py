@@ -4,7 +4,7 @@ import json, zipfile
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root / "manifest.json").read_text())["version"]
-out = root / f"horizon-radio-ruu54-v{version}.zip"
+out = root / f"radio-studio-v{version}.zip"
 files = [root / name for name in ("manifest.json", "icon.png", "banner.png", "service-worker-loader.js", "studio.css")]
 for folder in ("assets", "src"):
     files.extend(path for path in (root / folder).rglob("*") if path.is_file())

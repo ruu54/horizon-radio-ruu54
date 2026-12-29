@@ -147,7 +147,7 @@ export function Jingle({R,s,patch,field,check,grid,hint}) {
           setSaved(null);setQueued(false);status('')
         })),
     (clip && name!==clip.name) && hint('Station name changed. Generate or upload a replacement to match.'),
-    (matching || builtin) && check(matching?'Play my jingle occasionally':'Occasional Horizon Radio jingles after songs',!!s.jingles,()=>patch({jingles:!s.jingles})),
+    (matching || builtin) && check(matching?'Play my jingle occasionally':'Occasional legacy Horizon Radio jingles after songs',!!s.jingles,()=>patch({jingles:!s.jingles})),
     (matching || builtin) && s.jingles && button(queued?'Jingle queued for next break (cancel)':'Queue jingle for next break',toggleQueue),
     hint('Plays after songs finish. At least two DJ breaks between jingles. Adjust chance and cooldown below Topic timing.'),
     h('div',{role:'status'},busy || message))
